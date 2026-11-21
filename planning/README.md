@@ -4,3 +4,6 @@
 03 GUI foundation & deploy | done | completed/phase-03-gui-foundation.md
 04 Data pages | done | completed/phase-04-data-pages.md
 05 Search filters | done | completed/phase-05-search-filters.md
+06 BLS OEWS data load | active | phase-06-bls-data-load.md
+07 Regional jobs and wages page | todo | phase-07-bls-regional-page.md
+08 Occupational demographics source | todo | phase-08-demographics-source.md

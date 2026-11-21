@@ -46,3 +46,19 @@
 - 2026-11-07: SOC major group names hardcoded in web/lib/soc.ts (SOC 2018); not present in the O*NET tables.
 - 2026-11-07: Filter option lists cached per process for 1 hour (lib/search.ts); reference data only changes on reload.
 - 2026-11-07: No new indexes: every filter subquery hits an existing PK/unique index led by onetsoc_code. Revisit if EXPLAIN shows otherwise.
+- 2026-11-14: No county level for BLS data; OEWS stops at metro/nonmetro areas and the user chose not to map counties.
+- 2026-11-14: Load all 413,527 OEWS rows, including national industry and ownership breakdowns.
+- 2026-11-14: OEWS has no demographics; jobs and wages first (phases 06-07), demographics source deferred to phase 08.
+- 2026-11-14: BLS data shown on a new /regions page and a section on /occupations/[code].
+- 2026-11-14: O*NET to OEWS link via crosswalk table: direct SOC6 match, plus hand-mapped rows for 12 OEWS aggregate codes.
+- 2026-11-14: OEWS xlsx read with stdlib zipfile + iterparse (~100s), not openpyxl, which is too slow on the 500 MB sheet; build_bls_csv.py has no extra dependencies.
+- 2026-11-14: bls_oews_estimate PK is (area, naics, i_group, own_code, occ_code, o_group); 18 industries appear at two i_group levels and aggregated occupations at two o_group levels, so neither level can be dropped.
+- 2026-11-14: i_group stored on estimates, not bls_industry (an industry can have two levels); occ titles normalized into bls_occupation.
+- 2026-11-14: Markers become NULL + boolean flag per column group (emp_na, area_share_na, industry_share_na, hourly_na, annual_na, mean_prse_na, pct_rpt_under_half); # becomes NULL with the column listed in top_coded text[]. Build fails if a marker covers only part of a group.
+- 2026-11-14: Float noise and exponents normalized with shortest round-trip repr (74.180000000000007 -> 74.18, 9.8E-2 -> 0.098); annual wages, tot_emp, pct_rpt stored as integers.
+- 2026-11-14: BLS tables live in the onet schema with a bls_ prefix and inherit its privileges (no anon/authenticated access), matching the O*NET tables.
+- 2026-11-14: area_type copied onto bls_oews_estimate (composite FK to bls_area) so (occ_code, area_type) can be indexed.
+- 2026-11-14: Crosswalk aggregates checked against the BLS OEWS FAQ (https://www.bls.gov/oes/oes_ques.htm) table; 12 codes cover 28 O*NET SOC6 codes. That table is labeled May 2019/2020; the codes and titles still match the May 2025 file.
+- 2026-11-14: 21 O*NET SOC6 codes have no OEWS estimate: 11-1031 Legislators, 45-3031 Fishing and Hunting Workers, 19 military 55-xxxx codes (OEWS excludes military and self-employed). Build fails if this set changes.
+- 2026-11-14: One load.py run truncates and loads O*NET + BLS in one transaction (crosswalk FKs span both); BLS skipped if manifest has no "bls" entry. build_csv.py preserves the "bls" manifest entry.
+- 2026-11-14: CI cannot rebuild BLS CSVs (ref/ is gitignored); data/bls/ is committed (estimate CSV is 66 MB, under GitHub's 100 MB limit).

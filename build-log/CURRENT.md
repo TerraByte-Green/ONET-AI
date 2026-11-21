@@ -1,7 +1,8 @@
-Phase: none active (01-05 done)
-Story: none
-Status: idle; phase 05 code written, not yet built or run against the DB
-Next step: user runs `npm run build && npm run lint` in web/, tries /search with filters, and runs EXPLAIN ANALYZE on a multi-filter search (S6 check); fix anything that fails, then wait for new asks in STARTHERE.md.
-Blockers: none
-Key files: web/lib/search-filters.ts (URL state, chips), web/lib/search.ts (options cache, SQL builder), web/components/SearchFilterPanel.tsx, web/app/search/page.tsx, web/app/search/csv/route.ts, web/lib/soc.ts
-Notes: user runs builds/tests; agent only writes code. Use the existing primitives (Container, PageHeader, SectionHeading, ScorePins, PixelLabel, ShadowBox) and .tbg-* classes; only brand color utilities exist (earth, sky, sun, leaf, teal, chip, purple, white). DB reads go through lib/db.ts query() with parameters. Pages that read the DB use export const dynamic = "force-dynamic". Next 16: proxy.ts not middleware.ts; searchParams is a Promise (PageProps<"/route">). hrefWith now accepts arrays (repeated keys). Env: single root .env, loaded by web/next.config.ts (loadEnvConfig) and scripts/load.py. vboxsf: ETXTBSY on Write leaves a .tmp file (mv it into place); check file sizes. git needs -c safe.directory="/media/sf_PortableGit/ONET AI".
+Phase: 06 BLS OEWS data load
+Story: S1/S4/S5 verification (S2, S3 done)
+Status: blocked on user DB run
+Next step: user follows ref/BLS_LOAD_INSTRUCTIONS.txt: applies migrations 20261114000000/000100, runs `python scripts/load.py`, then `psql "$DATABASE_URL" -f scripts/check_bls.sql`; tick S1/S4/S5 if counts match, both EXPLAINs use indexes, DB size is under limit.
+Blockers: S5 "anon can read" conflicts with existing no-anon policy; built to match existing, needs user confirmation. Still pending from phase 05: user runs build/lint and EXPLAIN check.
+Key files: planning/phase-06-bls-data-load.md, supabase/migrations/20261114000000_create_bls_schema.sql, supabase/migrations/20261114000100_create_bls_views.sql, scripts/build_bls_csv.py, scripts/load.py, scripts/check_bls.sql
+Notes: build_bls_csv.py is stdlib-only (~100s). Crosswalk: 818 direct OEWS codes, 12 aggregates -> 28 O*NET SOC6, 21 O*NET SOC6 not in OEWS.
+Uncommitted: all phase 06 work (migrations, scripts, data/bls/, planning, build-log). No local .env on this machine yet.

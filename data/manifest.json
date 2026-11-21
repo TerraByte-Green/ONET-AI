@@ -152,5 +152,37 @@
       "table": "occupation_level_metadata",
       "rows": 32280
     }
-  ]
+  ],
+  "bls": {
+    "release": "May 2025",
+    "release_name": "OEWS May 2025 estimates (all data)",
+    "source_url": "https://www.bls.gov/oes/tables.htm",
+    "license": "Public domain (U.S. Bureau of Labor Statistics)",
+    "tables": [
+      {
+        "table": "bls_area",
+        "rows": 585
+      },
+      {
+        "table": "bls_industry",
+        "rows": 414
+      },
+      {
+        "table": "bls_ownership",
+        "rows": 11
+      },
+      {
+        "table": "bls_occupation",
+        "rows": 1394
+      },
+      {
+        "table": "bls_oews_estimate",
+        "rows": 413527
+      },
+      {
+        "table": "onet_oews_crosswalk",
+        "rows": 995
+      }
+    ]
+  }
 }

@@ -354,6 +354,10 @@ def main():
         print(f"Warning: CSVs in {args.out} that are no longer produced: {stale}")
 
     manifest = {**release, "tables": [{"table": t, "rows": counts[t]} for t, _ in TABLES]}
+    # Keep the BLS entry written by scripts/build_bls_csv.py.
+    old_path = args.out / "manifest.json"
+    if old_path.exists() and "bls" in (old := json.loads(old_path.read_text())):
+        manifest["bls"] = old["bls"]
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"Wrote {len(counts)} CSVs ({sum(counts.values()):,} rows) to {args.out}")
 
