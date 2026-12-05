@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Container, PageHeader, SectionHeading } from "@/components/brand";
+import { Container, PageHeader, PixelLabel, ScorePins, SectionHeading, ShadowBox } from "@/components/brand";
 import { DatabaseError, loadOrNull } from "@/components/DatabaseError";
 import { StateMap, type StateValue } from "@/components/StateMap";
 import { WageRange } from "@/components/WageRange";
@@ -9,13 +9,17 @@ import {
   DEFAULT_METRIC, formatMetric, isMetricKey, METRIC_KEYS, metricCell, metricLabel, type MetricKey, wageUnit,
   type WageUnit,
 } from "@/lib/bls-metrics";
-import { getOccupation, searchOccupations } from "@/lib/onet";
+import {
+  getInterests, getOccupation, getRatings, searchOccupations, type InterestScore, type Occupation, type Rating,
+} from "@/lib/onet";
 import { hrefWith, param } from "@/lib/url";
+import { zoneExplained, zonePixel } from "@/lib/zones";
 
 export const metadata: Metadata = { title: "Jobs and wages by region" };
 export const dynamic = "force-dynamic";
 
 const PICK_RESULTS = 8;
+const PANEL_SKILLS = 5;
 
 type RegionsState = { code: string; metric: MetricKey; state: string; q: string };
 
@@ -43,16 +47,18 @@ export default async function RegionsPage({ searchParams }: PageProps<"/regions"
   };
 
   const data = await loadOrNull("regions", async () => {
-    const [job, found, states, national] = await Promise.all([
+    const [job, found, states, national, interests, skills] = await Promise.all([
       state.code ? getOccupation(state.code) : Promise.resolve(null),
       state.q ? searchOccupations(state.q, 1) : Promise.resolve(null),
       state.code ? getStateEstimates(state.code) : Promise.resolve(null),
       state.code ? getNationalEstimate(state.code) : Promise.resolve(null),
+      state.code ? getInterests(state.code) : Promise.resolve([]),
+      state.code ? getRatings("essential-skills", state.code) : Promise.resolve([]),
     ]);
     // Unknown state codes fall back to all areas.
     const stateKnown = !!states?.rows.some((r) => r.prim_state === state.state);
     const metros = job && states ? await getMetroEstimates(job.onetsoc_code, stateKnown ? state.state : undefined) : null;
-    return { job, found, states, metros, stateKnown, national: national?.rows[0] ?? null };
+    return { job, found, states, metros, stateKnown, national: national?.rows[0] ?? null, interests, skills };
   });
 
   return (
@@ -76,13 +82,15 @@ export default async function RegionsPage({ searchParams }: PageProps<"/regions"
 type Found = Awaited<ReturnType<typeof searchOccupations>> | null;
 type Estimates = { match: OewsMatch; rows: OewsEstimate[] } | null;
 
-function RegionsBody({ state, job, found, states, metros, national }: {
+function RegionsBody({ state, job, found, states, metros, national, interests, skills }: {
   state: RegionsState;
-  job: { onetsoc_code: string; title: string } | null;
+  job: Occupation | null;
   found: Found;
   states: Estimates;
   metros: Estimates;
   national: OewsEstimate | null;
+  interests: InterestScore[];
+  skills: Rating[];
 }) {
   const m = state.metric;
   const selectedRow = states?.rows.find((r) => r.prim_state === state.state);
@@ -94,10 +102,7 @@ function RegionsBody({ state, job, found, states, metros, national }: {
       <section aria-labelledby="job">
         <SectionHeading id="job">Job</SectionHeading>
         {job ? (
-          <p className="mb-4 flex flex-wrap items-baseline gap-x-3">
-            <Link href={`/occupations/${job.onetsoc_code}`} className="text-lg font-medium">{job.title}</Link>
-            <span className="text-sm tabular-nums">{job.onetsoc_code}</span>
-          </p>
+          <OnetPanel job={job} interests={interests} skills={skills} />
         ) : (
           <p className="tbg-prose mb-4">No job picked yet. Search for one below.</p>
         )}
@@ -206,6 +211,60 @@ function RegionsBody({ state, job, found, states, metros, national }: {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** O*NET summary for the picked job; same sources and order as /occupations/[code]. */
+function OnetPanel({ job, interests, skills }: { job: Occupation; interests: InterestScore[]; skills: Rating[] }) {
+  const page = `/occupations/${job.onetsoc_code}`;
+  return (
+    <ShadowBox className="mb-6 flex max-w-3xl flex-col gap-4">
+      <div>
+        <h3 className="text-xl">
+          <Link href={page}>{job.title}</Link>
+        </h3>
+        <p className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="tabular-nums">O*NET code {job.onetsoc_code}</span>
+          {job.job_zone ? <PixelLabel text={zonePixel(job.job_zone)} /> : null}
+        </p>
+        {job.job_zone && job.job_zone_name ? (
+          <p className="mt-1">{zoneExplained({ job_zone: job.job_zone, name: job.job_zone_name })}.</p>
+        ) : null}
+      </div>
+
+      <div>
+        <h4 className="font-medium">Career interests</h4>
+        {interests.length ? (
+          <p>
+            Top 3: {interests.slice(0, 3).map((r) => `${r.element_name} (${r.value.toFixed(1)} of 7)`).join(", ")}.{" "}
+            <Link href={`${page}#interests`}>All interests</Link>
+          </p>
+        ) : <p>O*NET has no career interest scores for this job yet.</p>}
+      </div>
+
+      <div>
+        <h4 className="mb-2 font-medium">Top essential skills</h4>
+        {skills.length ? (
+          <>
+            <ul className="flex flex-col gap-2">
+              {skills.slice(0, PANEL_SKILLS).map((r) => (
+                <li key={r.element_id} className="grid gap-1 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center">
+                  <span>{r.element_name}</span>
+                  <ScorePins scale="importance" value={r.importance} />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-sm">
+              Importance to the job, rated 1 to 5. <Link href={`${page}#essential-skills`}>All skills</Link>
+            </p>
+          </>
+        ) : <p>O*NET has no essential skills ratings for this job yet.</p>}
+      </div>
+
+      <p>
+        <Link href={page}>Full job details</Link>
+      </p>
+    </ShadowBox>
   );
 }
 

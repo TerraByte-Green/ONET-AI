@@ -78,3 +78,5 @@
 - 2026-12-05: Hourly mean wage not added to /regions metrics (user decision); lib/bls.ts still returns h_mean.
 - 2026-12-05: S4 wage chart is a range plot (10th-90th line, 25th-75th Tech Teal bar, median tick) on one $0-based scale, U.S. plus the selected state; server-rendered HTML, native title tooltips, full values in a table. Units are hourly if any shown row is hourly-only, else annual. Top-coded points sit at the cap with a dashed line past it.
 - 2026-12-05: Supersedes the hourly mean decision above: for hourly-only jobs (wageUnit), /regions wage metrics, map and tables switch to median and mean hourly wage (cap $115.00, "at least"). Annual jobs unchanged; URL keys stay amedian/amean.
+- 2026-12-05: Unbuilt work goes to a branch + PR and is checked on a Render preview environment before merging to main (main auto-deploys).
+- 2026-12-05: S5 panel shows job zone (same zoneExplained text), the 3 interests that form the interest code with scores, and the top 5 essential skills by importance (same getRatings source and order as the occupation page).
