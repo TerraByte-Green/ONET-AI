@@ -1,8 +1,9 @@
-Phase: 06 BLS OEWS data load
-Story: S1/S4/S5 verification (S2, S3 done)
-Status: blocked on user DB run
-Next step: user follows ref/BLS_LOAD_INSTRUCTIONS.txt: applies migrations 20261114000000/000100, runs `python scripts/load.py`, then `psql "$DATABASE_URL" -f scripts/check_bls.sql`; tick S1/S4/S5 if counts match, both EXPLAINs use indexes, DB size is under limit.
-Blockers: S5 "anon can read" conflicts with existing no-anon policy; built to match existing, needs user confirmation. Still pending from phase 05: user runs build/lint and EXPLAIN check.
-Key files: planning/phase-06-bls-data-load.md, supabase/migrations/20261114000000_create_bls_schema.sql, supabase/migrations/20261114000100_create_bls_views.sql, scripts/build_bls_csv.py, scripts/load.py, scripts/check_bls.sql
-Notes: build_bls_csv.py is stdlib-only (~100s). Crosswalk: 818 direct OEWS codes, 12 aggregates -> 28 O*NET SOC6, 21 O*NET SOC6 not in OEWS.
-Uncommitted: all phase 06 work (migrations, scripts, data/bls/, planning, build-log). No local .env on this machine yet.
+Phase: 07 Regional jobs and wages page
+Story: S4 Wage distribution chart (S3 code done, awaiting build + browser check)
+Status: in progress (S3 + S4 code written, not yet built or checked)
+Next step: user runs `npm run build` + lint on the GCP VM or Render, then checks /regions: S3 controls/URL/no-JS; S4 chart for a normal job (15-1252.00), an hourly-only job (actors 27-2011.00: picker, map, tables and chart all hourly), an annual-only job (a teacher code), and a top-coded job (a physician code). Then tick S3 and S4; next is S5 (O*NET panel).
+Blockers: no local Node; checks must run on VM or live deploy. Verify the hourly-only/annual-only reason text in web/components/WageRange.tsx against the OEWS technical notes (written from memory). Pending from user: phase 05 build/lint + EXPLAIN check; build/type check and browser check of bls.ts and StateMap.
+Key files: web/app/regions/page.tsx, web/components/WageRange.tsx, web/lib/bls-metrics.ts, web/lib/bls.ts, web/components/StateMap.tsx, web/lib/site.ts
+Metrics on /regions: employment, jobs per 1,000, median and mean annual wage (hourly for hourly-only jobs). Location quotient dropped; no separate hourly mean column.
+Deploy: GitHub (user pushes) -> Render auto-deploys web/; Supabase applies migrations on push; load-data.yml loads data. Checks must run on a GCP VM or the live deployment.
+Map source: https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_state_20m.zip -> python3 scripts/build_state_map.py <zip>

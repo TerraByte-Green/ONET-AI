@@ -20,7 +20,7 @@ Only the brand tokens. No new hex values, tints or gradients. Max 3 brand colors
 | `--tbg-leaf-green` | `#85BF4F` | Borders on the offset shadow box, section dividers |
 | `--tbg-tech-teal` | `#0097A7` | Filled score pins, chart bars. Never body-size text |
 | `--tbg-chip-green` | `#7CC576` | Unfilled score pins (decorative; the number is always printed) |
-| `--tbg-deep-purple` | `#442E66` | Second chart series in compare; nothing else |
+| `--tbg-deep-purple` | `#442E66` | Second chart series in compare; darkest step of the state map; nothing else |
 
 Contrast rules (brand guide section 3):
 - Text is Earth Brown on white, sky blue or yellow; or white on Earth Brown / Deep Purple.
@@ -33,6 +33,7 @@ Contrast rules (brand guide section 3):
 - **Career interests (6 types):** one ranked bar list, not 6 colors. The top 3 types (the occupation's interest code) are Tech Teal; the other 3 are Earth Brown outline. The highlight carries meaning: these are the code.
 - **Compare (2 to 5 occupations):** small multiples, one row per occupation using the same score pins, so color never has to tell occupations apart. A paired chart of exactly 2 occupations may use Tech Teal and Deep Purple with direct labels.
 - Never rely on color alone: every bar and pin row has its number beside it.
+- **State map (choropleth):** quartile bins, light to dark: White, Chip Green, Tech Teal, Deep Purple, with Earth Brown state borders. No estimate: Earth Brown diagonal hatch on white. Legend shows each bin's value range; every value is also in a table. Exception to the 3-color limit, approved 2026-11-28.
 
 ## Type
 | Role | Face | Setting |

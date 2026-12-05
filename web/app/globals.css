@@ -391,3 +391,25 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- State map (components/StateMap.tsx) ---------- */
+@layer components {
+  .tbg-state-map svg path {
+    stroke: var(--tbg-earth-brown);
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+  }
+  .tbg-state-map svg path[data-selected] {
+    stroke-width: 2.5;
+  }
+  /* SVG children ignore outline in some browsers; thicken the border instead. */
+  .tbg-state-map svg a:focus-visible,
+  .tbg-state-map svg g:focus-visible {
+    outline: none;
+  }
+  .tbg-state-map svg a:focus-visible path,
+  .tbg-state-map svg g:focus-visible path,
+  .tbg-state-map svg a:hover path {
+    stroke-width: 3;
+  }
+}

@@ -1,0 +1,326 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Container, PageHeader, SectionHeading } from "@/components/brand";
+import { DatabaseError, loadOrNull } from "@/components/DatabaseError";
+import { StateMap, type StateValue } from "@/components/StateMap";
+import { WageRange } from "@/components/WageRange";
+import { getMetroEstimates, getNationalEstimate, getStateEstimates, type OewsEstimate, type OewsMatch } from "@/lib/bls";
+import {
+  DEFAULT_METRIC, formatMetric, isMetricKey, METRIC_KEYS, metricCell, metricLabel, type MetricKey, wageUnit,
+  type WageUnit,
+} from "@/lib/bls-metrics";
+import { getOccupation, searchOccupations } from "@/lib/onet";
+import { hrefWith, param } from "@/lib/url";
+
+export const metadata: Metadata = { title: "Jobs and wages by region" };
+export const dynamic = "force-dynamic";
+
+const PICK_RESULTS = 8;
+
+type RegionsState = { code: string; metric: MetricKey; state: string; q: string };
+
+function regionsHref(s: RegionsState, change: Partial<RegionsState> = {}, hash = ""): string {
+  const n = { ...s, ...change };
+  return hrefWith("/regions", {
+    code: n.code,
+    metric: n.metric === DEFAULT_METRIC ? undefined : n.metric,
+    state: n.state,
+    q: n.q,
+  }) + hash;
+}
+
+// URL state: ?code=<O*NET code>&metric=<emp|jobs1000|amedian|amean>&state=<2-letter>&q=<job search>
+export default async function RegionsPage({ searchParams }: PageProps<"/regions">) {
+  const sp = await searchParams;
+  const codeParam = param(sp, "code");
+  const metricParam = param(sp, "metric");
+  const stateParam = param(sp, "state").toUpperCase();
+  const state: RegionsState = {
+    code: /^\d{2}-\d{4}\.\d{2}$/.test(codeParam) ? codeParam : "",
+    metric: isMetricKey(metricParam) ? metricParam : DEFAULT_METRIC,
+    state: /^[A-Z]{2}$/.test(stateParam) ? stateParam : "",
+    q: param(sp, "q").slice(0, 100),
+  };
+
+  const data = await loadOrNull("regions", async () => {
+    const [job, found, states, national] = await Promise.all([
+      state.code ? getOccupation(state.code) : Promise.resolve(null),
+      state.q ? searchOccupations(state.q, 1) : Promise.resolve(null),
+      state.code ? getStateEstimates(state.code) : Promise.resolve(null),
+      state.code ? getNationalEstimate(state.code) : Promise.resolve(null),
+    ]);
+    // Unknown state codes fall back to all areas.
+    const stateKnown = !!states?.rows.some((r) => r.prim_state === state.state);
+    const metros = job && states ? await getMetroEstimates(job.onetsoc_code, stateKnown ? state.state : undefined) : null;
+    return { job, found, states, metros, stateKnown, national: national?.rows[0] ?? null };
+  });
+
+  return (
+    <Container className="py-10">
+      <PageHeader title="Jobs and wages by region">
+        <p>
+          Pick a job to see how many people do it and what it pays in each state and metro area. Estimates are from the
+          U.S. Bureau of Labor Statistics (BLS) Occupational Employment and Wage Statistics.
+        </p>
+      </PageHeader>
+      {data ? (
+        <RegionsBody
+          state={{ ...state, code: data.job?.onetsoc_code ?? "", state: data.stateKnown ? state.state : "" }}
+          {...data}
+        />
+      ) : <DatabaseError />}
+    </Container>
+  );
+}
+
+type Found = Awaited<ReturnType<typeof searchOccupations>> | null;
+type Estimates = { match: OewsMatch; rows: OewsEstimate[] } | null;
+
+function RegionsBody({ state, job, found, states, metros, national }: {
+  state: RegionsState;
+  job: { onetsoc_code: string; title: string } | null;
+  found: Found;
+  states: Estimates;
+  metros: Estimates;
+  national: OewsEstimate | null;
+}) {
+  const m = state.metric;
+  const selectedRow = states?.rows.find((r) => r.prim_state === state.state);
+  // Hourly-only jobs (e.g. actors): wage metrics use hourly wages, same as the wage chart.
+  const unit = wageUnit([...(national ? [national] : []), ...(states?.rows ?? [])]);
+  const label = (k: MetricKey) => metricLabel(k, unit).label;
+  return (
+    <div className="flex flex-col gap-10">
+      <section aria-labelledby="job">
+        <SectionHeading id="job">Job</SectionHeading>
+        {job ? (
+          <p className="mb-4 flex flex-wrap items-baseline gap-x-3">
+            <Link href={`/occupations/${job.onetsoc_code}`} className="text-lg font-medium">{job.title}</Link>
+            <span className="text-sm tabular-nums">{job.onetsoc_code}</span>
+          </p>
+        ) : (
+          <p className="tbg-prose mb-4">No job picked yet. Search for one below.</p>
+        )}
+        <PickJob state={state} found={found} hasJob={!!job} />
+      </section>
+
+      {job && !states ? (
+        <p className="tbg-prose" role="status">
+          BLS has no estimate for {job.title}. BLS does not publish employment or wages for some jobs, such as military
+          jobs.
+        </p>
+      ) : null}
+
+      {job && states ? (
+        <>
+          <form action="/regions" method="get" className="flex flex-wrap items-end gap-4">
+            <input type="hidden" name="code" value={state.code} />
+            <div>
+              <label htmlFor="r-metric" className="mb-1 block font-medium">Show</label>
+              <select id="r-metric" name="metric" defaultValue={m} className="tbg-input">
+                {METRIC_KEYS.map((k) => <option key={k} value={k}>{label(k)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="r-state" className="mb-1 block font-medium">State or territory</label>
+              <select id="r-state" name="state" defaultValue={state.state} className="tbg-input">
+                <option value="">All states and territories</option>
+                {[...states.rows].sort((a, b) => a.area_title.localeCompare(b.area_title)).map((r) => (
+                  <option key={r.area} value={r.prim_state}>{r.area_title}</option>
+                ))}
+              </select>
+            </div>
+            <button type="submit" className="tbg-btn tbg-btn-primary">Update</button>
+          </form>
+
+          {states.match.match_type === "aggregate" ? (
+            <p className="tbg-prose">
+              BLS reports this job as part of {states.match.occ_title} ({states.match.occ_code}). The numbers below are
+              for that whole group.
+            </p>
+          ) : null}
+
+          <section aria-labelledby="wages">
+            <SectionHeading id="wages">
+              Wage range{selectedRow ? `: U.S. and ${selectedRow.area_title}` : " in the U.S."}
+            </SectionHeading>
+            <WageRange
+              id="wage-range"
+              areas={[
+                ...(national ? [{ label: "United States", row: national }] : []),
+                ...(selectedRow ? [{ label: selectedRow.area_title, row: selectedRow }] : []),
+              ]}
+            />
+            {!selectedRow ? <p className="mt-3 text-sm">Pick a state to compare its wages with the U.S.</p> : null}
+          </section>
+
+          <section aria-labelledby="by-state">
+            <SectionHeading id="by-state">{label(m)} by state</SectionHeading>
+            <div className="mb-6 max-w-4xl">
+              <StateMap
+                id="regions-map"
+                values={stateValues(states.rows, state, unit)}
+                metricLabel={label(m).toLowerCase()}
+                format={(n) => formatMetric(m, n, unit)}
+                selected={selectedRow?.area}
+              />
+            </div>
+            <p className="mb-3 text-sm">Pick a state on the map or in the table to list its metro areas.</p>
+            <AreaTable
+              id="state-table"
+              caption={`States and territories ranked by ${label(m).toLowerCase()}`}
+              rows={states.rows}
+              metric={m}
+              unit={unit}
+              areaHref={(r) => regionsHref(state, { state: r.prim_state, q: "" }, "#metros")}
+              selectedArea={selectedRow?.area}
+            />
+          </section>
+
+          <section aria-labelledby="metros">
+            <SectionHeading id="metros">
+              Metro and nonmetro areas{selectedRow ? ` in ${selectedRow.area_title}` : ""}
+            </SectionHeading>
+            <p className="tbg-prose mb-3">
+              {selectedRow ? (
+                <>
+                  Areas listed under their main state. A metro area that crosses state lines shows under one state
+                  only. <Link href={regionsHref(state, { state: "", q: "" }, "#metros")}>Show all areas</Link>
+                </>
+              ) : (
+                "All areas. Pick a state above to narrow the list."
+              )}
+            </p>
+            {metros && metros.rows.length ? (
+              <AreaTable
+                id="metro-table"
+                caption={`Metro and nonmetro areas ranked by ${label(m).toLowerCase()}`}
+                rows={metros.rows}
+                metric={m}
+                unit={unit}
+              />
+            ) : (
+              <p className="tbg-prose" role="status">BLS has no metro area estimates for this job here.</p>
+            )}
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function stateValues(rows: OewsEstimate[], state: RegionsState, unit: WageUnit): StateValue[] {
+  return rows.map((r) => {
+    const c = metricCell(r, state.metric, unit);
+    return {
+      fips: r.area,
+      name: r.area_title,
+      value: c.value,
+      shown: c.shown,
+      href: regionsHref(state, { state: r.prim_state, q: "" }, "#metros"),
+    };
+  });
+}
+
+function PickJob({ state, found, hasJob }: { state: RegionsState; found: Found; hasJob: boolean }) {
+  const options = found?.rows.slice(0, PICK_RESULTS) ?? [];
+  return (
+    <div>
+      <form action="/regions" method="get" role="search" className="flex max-w-2xl flex-col gap-3 sm:flex-row">
+        {state.code ? <input type="hidden" name="code" value={state.code} /> : null}
+        {state.metric !== DEFAULT_METRIC ? <input type="hidden" name="metric" value={state.metric} /> : null}
+        {state.state ? <input type="hidden" name="state" value={state.state} /> : null}
+        <label htmlFor="r-q" className="sr-only">{hasJob ? "Find a different job" : "Find a job"}</label>
+        <input
+          id="r-q"
+          name="q"
+          type="search"
+          required
+          maxLength={100}
+          autoComplete="off"
+          defaultValue={state.q}
+          placeholder="Find a job, like nurse or 15-1252"
+          className="tbg-input flex-1"
+        />
+        <button type="submit" className="tbg-btn tbg-btn-secondary">{hasJob ? "Change job" : "Find job"}</button>
+      </form>
+      {found && state.q ? (
+        options.length ? (
+          <ul className="mt-4 divide-y divide-earth border-y border-earth" aria-label={`Jobs matching ${state.q}`}>
+            {options.map((o) => (
+              <li key={o.onetsoc_code} className="flex flex-wrap items-baseline gap-x-3 py-2">
+                <span>{o.title}</span>
+                <span className="text-sm tabular-nums">{o.onetsoc_code}</span>
+                <Link href={regionsHref(state, { code: o.onetsoc_code, q: "" })} className="ml-auto">
+                  Pick<span className="sr-only"> {o.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 tbg-prose" role="status">
+            No jobs match &ldquo;{state.q}&rdquo;. Try a shorter word or a job code like 15-1252.
+          </p>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+/** Areas ranked by the chosen metric, highest first; areas with no value last. Shows every metric. */
+function AreaTable({ id, caption, rows, metric, unit, areaHref, selectedArea }: {
+  id: string;
+  caption: string;
+  rows: OewsEstimate[];
+  metric: MetricKey;
+  unit: WageUnit;
+  areaHref?: (r: OewsEstimate) => string;
+  selectedArea?: string;
+}) {
+  const ranked = rows
+    .map((r) => ({ r, cells: Object.fromEntries(METRIC_KEYS.map((k) => [k, metricCell(r, k, unit)])) }))
+    .sort((a, b) => {
+      const x = a.cells[metric].value;
+      const y = b.cells[metric].value;
+      if (x === null || y === null) return x === y ? a.r.area_title.localeCompare(b.r.area_title) : x === null ? 1 : -1;
+      return y - x || a.r.area_title.localeCompare(b.r.area_title);
+    });
+  return (
+    <div className="tbg-table-wrap" tabIndex={0} role="region" aria-labelledby={`${id}-caption`}>
+      <table className="tbg-table">
+        <caption id={`${id}-caption`} className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Rank</th>
+            <th scope="col">Area</th>
+            {METRIC_KEYS.map((k) => (
+              <th key={k} scope="col" className="text-right" aria-sort={k === metric ? "descending" : undefined}>
+                {metricLabel(k, unit).short}
+                {k === metric ? <span aria-hidden="true"> ▼</span> : null}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {ranked.map(({ r, cells }, i) => (
+            <tr key={r.area} className={r.area === selectedArea ? "bg-sun" : undefined}>
+              <td className="tabular-nums">{cells[metric].value === null ? "" : i + 1}</td>
+              <td>
+                {areaHref ? (
+                  <Link href={areaHref(r)} aria-current={r.area === selectedArea ? "true" : undefined}>
+                    {r.area_title}
+                  </Link>
+                ) : r.area_title}
+              </td>
+              {METRIC_KEYS.map((k) => (
+                <td key={k} className={`whitespace-nowrap text-right tabular-nums${k === metric ? " font-medium" : ""}`}>
+                  {cells[k].shown}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

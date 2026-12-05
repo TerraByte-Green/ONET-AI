@@ -62,3 +62,19 @@
 - 2026-11-14: 21 O*NET SOC6 codes have no OEWS estimate: 11-1031 Legislators, 45-3031 Fishing and Hunting Workers, 19 military 55-xxxx codes (OEWS excludes military and self-employed). Build fails if this set changes.
 - 2026-11-14: One load.py run truncates and loads O*NET + BLS in one transaction (crosswalk FKs span both); BLS skipped if manifest has no "bls" entry. build_csv.py preserves the "bls" manifest entry.
 - 2026-11-14: CI cannot rebuild BLS CSVs (ref/ is gitignored); data/bls/ is committed (estimate CSV is 66 MB, under GitHub's 100 MB limit).
+- 2026-11-28: Deploy path is GitHub -> Render (web) + Supabase (DB). Phase instructions and checks target a VM or the live deployment only, not a local machine.
+- 2026-11-28: VM target is GCP. User pushes to GitHub; Claude does not push. Supabase GitHub integration confirmed connected.
+- 2026-11-28: National industry breakdown uses i_group 'sector', o_group 'detailed'; OEWS publishes one ownership per sector (5 private for most; 48-49:59, 61:235, 62:58, 71/72:57, 99:123), so one row per sector, ownership label shown. All 12 aggregate codes have detailed sector rows.
+- 2026-11-28: lib/bls.ts returns suppression as a per-row `suppressed` object plus `top_coded` list, and the OEWS match (direct/aggregate + group title) once per result; null result = no OEWS estimate.
+- 2026-11-28: Metro filter by state uses bls_area.prim_state, so a multi-state metro appears under its primary state only.
+- 2026-11-28: State map geometry: Census cartographic boundary file cb_2025_us_state_20m (GENZ2025, newest generalized edition), not TIGER2026 (full resolution, not shoreline-clipped). File metadata: free to use, Census Bureau must be credited; credit goes in S7 data notes.
+- 2026-11-28: scripts/build_state_map.py (stdlib only) projects with d3 geoAlbersUsa parameters (AK/HI insets), Douglas-Peucker 0.25px, writes web/lib/us-state-shapes.ts (51 shapes, ~64 KB). Source zip not committed; script takes its path. BLS state area code = state FIPS, used as the join key.
+- 2026-11-28: Choropleth colors (user choice): quartile bins White/Chip Green/Tech Teal/Deep Purple, brown hatch for no estimate; DESIGN.md updated with a Map rule.
+- 2026-11-28: StateMap is a server component with no JS: states are SVG links when href is given (keyboard focus), territories listed under the map, sr-only table repeats all values.
+- 2026-12-05: /regions occupation picker reuses the /compare pattern (?q= search, "Pick" links set ?code=) instead of a 1,000-item select; works without JS.
+- 2026-12-05: /regions tables show all 5 metrics and rank by the chosen one; top-coded annual wages rank and bin at the $239,200 cap and print "at least $239,200"; missing values sort last with no rank.
+- 2026-12-05: Unknown ?state= values fall back to all metro areas; "Regions" added to the main nav.
+- 2026-12-05: Dropped location quotient from /regions (picker, map, tables) for now; hard for general users to read and gives the same ranking as jobs per 1,000. lib/bls.ts still returns loc_quotient.
+- 2026-12-05: Hourly mean wage not added to /regions metrics (user decision); lib/bls.ts still returns h_mean.
+- 2026-12-05: S4 wage chart is a range plot (10th-90th line, 25th-75th Tech Teal bar, median tick) on one $0-based scale, U.S. plus the selected state; server-rendered HTML, native title tooltips, full values in a table. Units are hourly if any shown row is hourly-only, else annual. Top-coded points sit at the cap with a dashed line past it.
+- 2026-12-05: Supersedes the hourly mean decision above: for hourly-only jobs (wageUnit), /regions wage metrics, map and tables switch to median and mean hourly wage (cap $115.00, "at least"). Annual jobs unchanged; URL keys stay amedian/amean.
