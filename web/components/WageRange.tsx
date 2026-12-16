@@ -35,9 +35,9 @@ export function WageRange({ id, areas }: { id: string; areas: WageArea[] }) {
   const pos = (v: number) => `${(v / max) * 100}%`;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
   const onlyNote = areas.some((a) => a.row.hourly_only)
-    ? "BLS released only hourly wages for this job, because most workers in it do not work full time all year."
+    ? "BLS released only hourly wages for this job, because workers in it are paid by the hour but usually do not work 40 hours a week."
     : areas.some((a) => a.row.annual_only)
-      ? "BLS released only annual wages for this job, because most workers in it are not paid by the hour (for example, teachers)."
+      ? "BLS released only annual wages for this job, because workers in it are usually paid a yearly rate but do not work a standard 2,080-hour year (for example, teachers)."
       : null;
 
   return (

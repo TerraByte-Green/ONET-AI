@@ -80,3 +80,4 @@
 - 2026-12-05: Supersedes the hourly mean decision above: for hourly-only jobs (wageUnit), /regions wage metrics, map and tables switch to median and mean hourly wage (cap $115.00, "at least"). Annual jobs unchanged; URL keys stay amedian/amean.
 - 2026-12-05: Unbuilt work goes to a branch + PR and is checked on a Render preview environment before merging to main (main auto-deploys).
 - 2026-12-05: S5 panel shows job zone (same zoneExplained text), the 3 interests that form the interest code with scores, and the top 5 essential skills by importance (same getRatings source and order as the occupation page).
+- 2026-12-16: WageRange hourly-only/annual-only notes reworded to match OEWS May 2025 technical notes (oes_tec.htm); top-code cutoffs $115/hr, $239,200/yr kept, still to verify in OEWS table footnotes.
