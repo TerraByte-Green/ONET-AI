@@ -88,3 +88,4 @@
 - 2026-12-26: Employment/unemployment rates get their own phase (13) with a separate source; OEWS has neither (user decision).
 - 2026-12-26: /search simple mode uses a short filter row, for job seekers, students and counselors (user decision).
 - 2026-12-26: Widget fix (fe348cb) pushed directly to main without a build or preview, at user request.
+- 2026-12-26: /regions CSVs use raw numbers; blank cells for withheld or top-coded values, with the reason in a notes column (keeps columns numeric). Download CSV is secondary on /regions (one primary per view, web/DESIGN.md).

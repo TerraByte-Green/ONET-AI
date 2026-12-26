@@ -5,10 +5,15 @@ import { useState, type MouseEvent } from "react";
 type Status = "idle" | "working" | "done" | "error";
 
 /**
- * The page's one primary action. A plain download link that, with JavaScript,
- * fetches the file itself so it can say "CSV downloaded" when it is done.
+ * A plain download link that, with JavaScript, fetches the file itself so it
+ * can say "CSV downloaded" when it is done. Primary by default; use secondary
+ * when the view already has a primary action (one primary per view).
  */
-export function DownloadCsv({ href, filename }: { href: string; filename: string }) {
+export function DownloadCsv({ href, filename, variant = "primary" }: {
+  href: string;
+  filename: string;
+  variant?: "primary" | "secondary";
+}) {
   const [status, setStatus] = useState<Status>("idle");
 
   async function download(e: MouseEvent<HTMLAnchorElement>) {
@@ -34,7 +39,7 @@ export function DownloadCsv({ href, filename }: { href: string; filename: string
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <a href={href} download={filename} onClick={download} className="tbg-btn tbg-btn-primary" aria-busy={status === "working"}>
+      <a href={href} download={filename} onClick={download} className={`tbg-btn tbg-btn-${variant}`} aria-busy={status === "working"}>
         {status === "working" ? "Building CSV…" : "Download CSV"}
       </a>
       <span role="status" className="text-sm">

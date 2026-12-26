@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Container, PageHeader, PixelLabel, ScorePins, SectionHeading, ShadowBox } from "@/components/brand";
 import { DatabaseError, loadOrNull } from "@/components/DatabaseError";
+import { DownloadCsv } from "@/components/DownloadCsv";
 import { StateMap, type StateValue } from "@/components/StateMap";
 import { WageRange } from "@/components/WageRange";
 import { getMetroEstimates, getNationalEstimate, getStateEstimates, type OewsEstimate, type OewsMatch } from "@/lib/bls";
 import {
-  DEFAULT_METRIC, formatMetric, isMetricKey, METRIC_KEYS, metricCell, metricLabel, type MetricKey, wageUnit,
-  type WageUnit,
+  DEFAULT_METRIC, formatMetric, isMetricKey, METRIC_KEYS, metricCell, metricLabel, type MetricKey, rankAreas,
+  wageUnit, type WageUnit,
 } from "@/lib/bls-metrics";
 import {
   getInterests, getOccupation, getRatings, searchOccupations, type InterestScore, type Occupation, type Rating,
@@ -31,6 +32,12 @@ function regionsHref(s: RegionsState, change: Partial<RegionsState> = {}, hash =
     state: n.state,
     q: n.q,
   }) + hash;
+}
+
+function csvHref(s: RegionsState, table: "states" | "metros" | "wages"): string {
+  return hrefWith("/regions/csv", {
+    code: s.code, table, metric: table === "wages" || s.metric === DEFAULT_METRIC ? undefined : s.metric, state: s.state,
+  });
 }
 
 // URL state: ?code=<O*NET code>&metric=<emp|jobs1000|amedian|amean>&state=<2-letter>&q=<job search>
@@ -157,6 +164,9 @@ function RegionsBody({ state, job, found, states, metros, national, interests, s
               ]}
             />
             {!selectedRow ? <p className="mt-3 text-sm">Pick a state to compare its wages with the U.S.</p> : null}
+            <div className="mt-4">
+              <DownloadCsv href={csvHref(state, "wages")} filename={`regions-wages-${state.code}.csv`} variant="secondary" />
+            </div>
           </section>
 
           <section aria-labelledby="by-state">
@@ -180,6 +190,9 @@ function RegionsBody({ state, job, found, states, metros, national, interests, s
               areaHref={(r) => regionsHref(state, { state: r.prim_state, q: "" }, "#metros")}
               selectedArea={selectedRow?.area}
             />
+            <div className="mt-4">
+              <DownloadCsv href={csvHref(state, "states")} filename={`regions-states-${state.code}.csv`} variant="secondary" />
+            </div>
           </section>
 
           <section aria-labelledby="metros">
@@ -204,6 +217,15 @@ function RegionsBody({ state, job, found, states, metros, national, interests, s
                 metric={m}
                 unit={unit}
               />
+            ) : null}
+            {metros && metros.rows.length ? (
+              <div className="mt-4">
+                <DownloadCsv
+                  href={csvHref(state, "metros")}
+                  filename={`regions-metros-${state.code}${selectedRow ? `-${selectedRow.prim_state}` : ""}.csv`}
+                  variant="secondary"
+                />
+              </div>
             ) : (
               <p className="tbg-prose" role="status">BLS has no metro area estimates for this job here.</p>
             )}
@@ -336,14 +358,7 @@ function AreaTable({ id, caption, rows, metric, unit, areaHref, selectedArea }: 
   areaHref?: (r: OewsEstimate) => string;
   selectedArea?: string;
 }) {
-  const ranked = rows
-    .map((r) => ({ r, cells: Object.fromEntries(METRIC_KEYS.map((k) => [k, metricCell(r, k, unit)])) }))
-    .sort((a, b) => {
-      const x = a.cells[metric].value;
-      const y = b.cells[metric].value;
-      if (x === null || y === null) return x === y ? a.r.area_title.localeCompare(b.r.area_title) : x === null ? 1 : -1;
-      return y - x || a.r.area_title.localeCompare(b.r.area_title);
-    });
+  const ranked = rankAreas(rows, metric, unit);
   return (
     <div className="tbg-table-wrap" tabIndex={0} role="region" aria-labelledby={`${id}-caption`}>
       <table className="tbg-table">

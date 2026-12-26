@@ -45,6 +45,8 @@ export type MetricCell = {
   /** Value used for sorting and map bins. Top-coded wages use the cap. null = no value. */
   value: number | null;
   shown: string;
+  /** Wage at or above the BLS cap; value is the cap. */
+  topCoded?: boolean;
 };
 
 const WAGE_COL: Record<WageUnit, Record<"amedian" | "amean", WageColumn>> = {
@@ -71,7 +73,7 @@ export function metricCell(r: OewsEstimate, m: MetricKey, unit: WageUnit = "annu
       const col = WAGE_COL[unit][m];
       const cap = unit === "hourly" ? TOP_CODE_HOURLY : TOP_CODE_ANNUAL;
       if (r.top_coded.includes(col)) {
-        return { value: cap, shown: `at least ${formatWage(unit, cap)}` };
+        return { value: cap, shown: `at least ${formatWage(unit, cap)}`, topCoded: true };
       }
       const v = r[col];
       if (v !== null) return { value: v, shown: formatWage(unit, v) };
@@ -130,4 +132,16 @@ export function wagePercentiles(r: OewsEstimate, unit: WageUnit): Record<Percent
         : { value: null, shown: missing, topCoded: false };
   }
   return out;
+}
+
+/** Areas ranked by one metric, highest first; areas with no value last, by name. Used by /regions table and CSV. */
+export function rankAreas(rows: OewsEstimate[], metric: MetricKey, unit: WageUnit = "annual") {
+  return rows
+    .map((r) => ({ r, cells: Object.fromEntries(METRIC_KEYS.map((k) => [k, metricCell(r, k, unit)])) as Record<MetricKey, MetricCell> }))
+    .sort((a, b) => {
+      const x = a.cells[metric].value;
+      const y = b.cells[metric].value;
+      if (x === null || y === null) return x === y ? a.r.area_title.localeCompare(b.r.area_title) : x === null ? 1 : -1;
+      return y - x || a.r.area_title.localeCompare(b.r.area_title);
+    });
 }
