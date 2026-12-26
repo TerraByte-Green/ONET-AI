@@ -10,15 +10,22 @@ __pycache__/
 venv/
 
 # Supabase CLI local state
-supabase/.branches/
-supabase/.temp/
+src/supabase/.branches/
+src/supabase/.temp/
 
 # Internal reference material (brand guide is not for public builds)
-ref/
+ref/*
+!ref/decisions.md
+
+# Dependencies and build output (also keeps them out of Claude's searches)
+node_modules/
+.next/
+
+# Template source, not part of this project
+claude-template/
 
 # OS / editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-ref/

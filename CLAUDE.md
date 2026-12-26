@@ -1,75 +1,45 @@
 # CLAUDE.md
 
-## Session Start (do in order)
-1. Read `build-log/CURRENT.md`. This is the source of truth for where work stopped.
-2. Read only the planning file for the active phase listed in CURRENT.md (`planning/phase-NN-<name>.md`).
-3. Do not read other files unless the current task requires them.
-4. If `build-log/CURRENT.md` does not exist, read `STARTHERE.md` and run the Planning steps below.
+TerraByte Green Career Explorer: a Next.js site for exploring O*NET and BLS job data, stored in Supabase Postgres.
 
-## Folder Structure
-- `STARTHERE.md`: raw tasks and asks from the user. Input only.
-- `planning/`: phases and stories built from STARTHERE.md.
-- `build-log/`: context files so a cleared session can resume quickly.
-- `onet-data/`: source O*NET xlsx files. Read-only.
-- `data/`: generated CSVs + `manifest.json` (from `scripts/build_csv.py`). Never open whole; use `manifest.json` or read a few lines.
-- `scripts/`: `build_csv.py` (xlsx → CSV), `load.py` (CSV → Postgres).
-- `supabase/migrations/`: schema and view SQL.
-- `README.md` (root): user-facing project docs. Not the planning index.
+Code `src/` · Design `design/` · Plan `plans/` · Reference `ref/` · History `buildlogs/`.
 
-## Planning
-Break every task in `STARTHERE.md` into phases.
-- `planning/README.md`: flat index, one line per phase: `NN <name> | <todo/active/done> | <path>`.
-- `planning/phase-NN-<name>.md`: one file per todo/active phase, using the format below. Number phases sequentially (01, 02, ...).
-- `planning/completed/`: when every story in a phase is ticked, move its file here and set it to `done` in the index.
+@FLAGS.md
+@INDEX.md
 
-```
-# Phase NN: <name>
-Goal: <one sentence>
-## Stories
-- [ ] S1: <story> | Done when: <acceptance criteria>
-- [ ] S2: ...
-```
+## Workflow
+- New session with no command, and the request is about the build: read plans/README.md and the current phase's Resume point.
 
-Keep stories small enough to finish in one session. When STARTHERE.md changes, update `planning/README.md` and the affected phase files only.
+## Context rules
+- Grep first, then Read only the matching range. Read each file once per session; never re-read to check an edit.
+- No exploring (repo-wide ls, tree, find): INDEX.md, the task's files and Grep say where to look. Check INDEX.md before adding a helper or folder.
+- Web search or fetch only when the task cannot proceed without it.
+- design/ (skip if DESIGN_DOCS=off): read only the needed section, only when a task changes that area or you are unsure. ARCHITECTURE: new module, entry point or cross-layer call. DATAFLOW: models, stores, integrations. SECURITY: auth, permissions, input, secrets. UI/UX: shared components, screens, flows.
+- CLAUDE_RUNS_COMMANDS=on: quiet flags; after a change run only the narrowest check (typecheck or the one test file); full suite once at the end.
+- ref/: the user's context files (spec, notes, docs, samples). Read only what a task, Ref or the user points to. ref/decisions.md: Grep by keyword, never read whole.
+- Pasted errors: name the failing line before fixing.
+- buildlogs/ and plans/done/: only when the user asks.
 
-## Build Log
-| File | Purpose | Update rule |
-|---|---|---|
-| `build-log/CURRENT.md` | Active phase, active story, next step, blockers | Overwrite. Max 30 lines. |
-| `build-log/DECISIONS.md` | Technical decisions and the reason for each | Append only. One line per decision. |
-| `build-log/sessions/YYYY-MM-DD.md` | What changed this session, files touched | One file per session. Short bullets. |
+## Rules
+- REPLY_DETAIL is a hard length cap on every reply, including answers and advice. It overrides any default to explain. No headers, no reasons why, no restating the request or what was left unchanged.
+  - none: only questions, blockers and the Verify list, else "Done."
+  - minimal: at most 6 lines, each under 15 words: one bullet per change, judgment calls, next step.
+  - normal: at most 15 lines; adds a short why per change.
+  - detailed: a walkthrough of each change.
+  - Below detailed, never recap code or diffs.
+  - The cap counts every line, code blocks included. When asked for one thing (a message, a snippet, an answer), reply with only that: no preamble, side notes, tips or offers.
+- NARRATION=off: no text between tool calls; text only in the final reply or a question.
+- Edits: change existing files with Edit, old_string the shortest unique snippet. Write only new files, never over an existing one.
+- TESTS=off: no testing advice or test commands anywhere; the Verify list is the only check.
+- YAGNI: build only what the current task needs. No speculative abstractions, options, config or docs.
+- Docs record what code and git cannot. Never restate the code.
+- Docs once per phase: while building or making follow-up changes, edit no file in plans/, design/, ref/, buildlogs/ or INDEX.md. The /phase closing pass saves a build; /save-context saves follow-ups. Exception: near the session limit mid-build, follow "Out of room mid-build" in .claude/skills/phase/SKILL.md without being asked.
 
-CURRENT.md format:
-```
-Phase: NN <name>
-Story: SN <story>
-Status: <in progress / blocked>
-Next step: <one concrete action>
-Blockers: <none / description>
-Key files: <paths>
-```
+## Project rules
+- GUI and design work follows `ref/BRANDGUIDE.md` (wins on conflict) and `src/web/DESIGN.md`.
+- `ref/` is gitignored except `ref/decisions.md`. Images the app needs are copied into `src/web/public/brand/`.
+- `src/onet-data/` is read-only source data. Never open `src/data/` CSVs whole: use `manifest.json` or a few lines.
+- `.github/workflows/` and `render.yaml` must stay at the repo root. Pushing to main deploys the site, migrations and data.
 
-Update the build log when:
-- a story is completed (also tick its checkbox in the phase file)
-- a phase is completed (move it to `planning/completed/`, update the index, point CURRENT.md at the next phase)
-- a decision is made
-- the user says "save context" or the session is ending
-
-## References
-
-Any context that needs to be shared, that the user mentions is usually found in `ref/` folder, this folder will have random files that help with prompt context
-- `ref/BRANDGUIDE.md`: TerraByte Green branding. All GUI/design work must follow it (colors, fonts, contrast, logo, voice). Design system for the app: `web/DESIGN.md`.
-- `ref/` is gitignored (internal). Brand images the app needs are copied into `web/public/brand/`.
-
-## Token Efficiency
-- Do not re-read a file already read this session unless it changed.
-- Search (grep, glob) to locate code before opening files. Read line ranges, not whole files, when possible.
-- Edit with targeted changes. Do not rewrite full files for small edits.
-- Do not echo file contents or code back to the user after writing it.
-- Load phase files one at a time, only the active one.
-
-## Brevity
-- Default output is minimal: what was done, files changed, next step.
-- No explanations, summaries, alternatives, or recommendations unless the user asks.
-- Give details only when the user requests them.
-- Ask a question only when blocked or when the task is ambiguous.
+## Compact instructions
+Keep: current phase and task, tasks done, files changed this session, unresolved errors, decisions made, question answers, judgment calls, design facts changed (all pending the closing pass), follow-up changes not yet saved. Drop: file contents already written, resolved errors.
