@@ -81,3 +81,10 @@
 - 2026-12-05: Unbuilt work goes to a branch + PR and is checked on a Render preview environment before merging to main (main auto-deploys).
 - 2026-12-05: S5 panel shows job zone (same zoneExplained text), the 3 interests that form the interest code with scores, and the top 5 essential skills by importance (same getRatings source and order as the occupation page).
 - 2026-12-16: WageRange hourly-only/annual-only notes reworded to match OEWS May 2025 technical notes (oes_tec.htm); top-code cutoffs $115/hr, $239,200/yr kept, still to verify in OEWS table footnotes.
+- 2026-12-16: Search ranking left as is (groups then title); /regions picker stays at 8 results with no paging (user decision).
+- 2026-12-16: State-dropped-before-job-picked bug on /regions (page.tsx:74) left unfixed for now (user decision).
+- 2026-12-26: AI widget starts closed on every screen size; the visitor's open/closed choice is kept in sessionStorage for the tab session (user decision). "auto" state and its CSS removed.
+- 2026-12-26: Tooltip wage label is "Median wage, all jobs" (OEWS 00-0000), not "income" (user decision).
+- 2026-12-26: Employment/unemployment rates get their own phase (13) with a separate source; OEWS has neither (user decision).
+- 2026-12-26: /search simple mode uses a short filter row, for job seekers, students and counselors (user decision).
+- 2026-12-26: Widget fix (fe348cb) pushed directly to main without a build or preview, at user request.
