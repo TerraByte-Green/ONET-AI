@@ -1,11 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Mascot } from "./Mascot";
 
-// "auto" = open on wide screens, folded elsewhere, until the visitor chooses.
-type WidgetState = "auto" | "open" | "closed";
+// Closed by default. The visitor's choice is kept for the browser tab session.
+const STORE_KEY = "tbg-ai-widget";
+let storedOpen: boolean | null = null;
+const openListeners = new Set<() => void>();
+
+function subscribeOpen(onChange: () => void) {
+  openListeners.add(onChange);
+  return () => {
+    openListeners.delete(onChange);
+  };
+}
+function getOpen() {
+  if (storedOpen === null) {
+    try {
+      storedOpen = sessionStorage.getItem(STORE_KEY) === "open";
+    } catch {
+      storedOpen = false; // storage blocked
+    }
+  }
+  return storedOpen;
+}
+const getOpenOnServer = () => false;
+function writeOpen(next: boolean) {
+  storedOpen = next;
+  try {
+    sessionStorage.setItem(STORE_KEY, next ? "open" : "closed");
+  } catch {
+    // storage blocked; the choice lasts until reload
+  }
+  openListeners.forEach((l) => l());
+}
 
 const WIDE = "(min-width: 1024px)";
 
@@ -24,21 +53,20 @@ const getWideOnServer = () => false;
  * Layout lives in globals.css under .tbg-shell; state is a data attribute.
  */
 export function AiWidgetShell({ children, widget }: { children: ReactNode; widget?: ReactNode }) {
-  const [state, setState] = useState<WidgetState>("auto");
+  const open = useSyncExternalStore(subscribeOpen, getOpen, getOpenOnServer);
   const wide = useSyncExternalStore(subscribeWide, getWide, getWideOnServer);
-  const open = state === "open" || (state === "auto" && wide);
 
   const toggleRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   function setOpen(next: boolean) {
-    setState(next ? "open" : "closed");
+    writeOpen(next);
     // Move focus with the panel so keyboard users follow it.
     requestAnimationFrame(() => (next ? headingRef.current : toggleRef.current)?.focus());
   }
 
   return (
-    <div className="tbg-shell" data-widget={state}>
+    <div className="tbg-shell" data-widget={open ? "open" : "closed"}>
       <main id="main" className="min-w-0">
         {children}
       </main>

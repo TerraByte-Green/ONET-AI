@@ -269,7 +269,7 @@
 }
 
 /* ---------- App shell + AI widget (components/AiWidget.tsx) ----------
-   data-widget: "open" | "closed" | "auto" (open from 1024px up, folded below). */
+   data-widget: "open" | "closed" (closed by default). */
 @layer components {
   /* Mobile: full-height bottom sheet, opened from a fixed mascot button. */
   .tbg-widget {
@@ -357,8 +357,7 @@
       overflow-x: clip;
       transition: grid-template-columns 250ms ease;
     }
-    .tbg-shell[data-widget="open"],
-    .tbg-shell[data-widget="auto"] {
+    .tbg-shell[data-widget="open"] {
       grid-template-columns: minmax(0, 1fr) var(--tbg-widget-width);
     }
     .tbg-widget {
@@ -370,13 +369,6 @@
       align-self: start;
       height: 100dvh;
       z-index: auto;
-    }
-    .tbg-shell[data-widget="auto"] .tbg-widget {
-      visibility: visible;
-      transform: none;
-    }
-    .tbg-shell[data-widget="auto"] .tbg-widget-toggle {
-      display: none;
     }
   }
 }
